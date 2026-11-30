@@ -1,65 +1,108 @@
 // ==WindhawkMod==
 // @id              fast-wallpaper-switcher
 // @name            Fast Wallpaper Switcher
-// @description     Wallpaper carousel picker (like YASB's) with Fade / Circle / Slide / Zoom transitions, hotkeys and triggers for status bars. Extracted from the Dynamic Island mod.
+// @description     Browse your wallpapers in an animated carousel and switch with 12 stunning transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.
+// @homepage        https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets
 // @version         1.1.0
 // @author          sarthakaksh
 // @github          https://github.com/sarthakaksh
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32
+// @include         windhawk.exe
+// @license         GPL-3.0
+// @compilerOptions -ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32 -lmfplat -lmfreadwrite -lmfuuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Fast Wallpaper Switcher 
+# Fast Wallpaper Switcher
 
-Only the wallpaper switcher of the Dynamic Island mod, without the island.
+A fast, good-looking wallpaper picker for Windows. Press a hotkey, browse your
+wallpapers in a carousel, and switch with an animated transition: Ink, Burn,
+Freeze, Dust, Glitch, Hyperspace and more.
 
-## The picker
+> ⭐ **Like it? Star the project on GitHub:**
+> **https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets**
+> Screenshots, sample wallpapers, subject cutouts, and companion mods
+> (Audio Visualizer + Lyrics, Desktop Clock) are all there. Found a bug or have
+> an idea? Open an issue or a pull request, and share your setups!
 
-Press the picker hotkey (default `Ctrl+Alt+Shift+W`) and a strip of your
-wallpapers appears in the middle of the screen. The one in the middle is big:
-that's the preview.
+![Fast Wallpaper Switcher](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/Picker1.png)
+![Picker styles](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/picker2.png)
 
-| Key / mouse                      | Does                              |
-|----------------------------------|-----------------------------------|
-| Left / Right (or A / D), wheel   | browse                            |
-| Up / Down (Hexagons style)       | a row up / down (the mouse hover  |
-|                                  | selects too, click sets)          |
-| Home / End, PageUp / PageDown    | first / last, 5 back / forward    |
-| Enter / Space, click the middle  | set it (with the transition)      |
-| Click a side picture             | bring it to the middle            |
-| T                                | change the transition             |
-| S                                | change the picker style (normal)  |
-| H                                | full-screen styles (Hexagons,     |
-|                                  | Spiral, Fisheye grid, Tunnel)     |
-| Up / Down (Fisheye)              | a row up / down; wheel / drag     |
-|                                  | scroll rows                       |
-| Arrows / wheel (Tunnel)          | fly forward / back; click a frame |
-| F                                | choose another folder             |
-| Esc, click anywhere else         | close                             |
+## ✨ Features
 
-The first time (no folder yet) it asks for the folder.
+- **12 picker styles**, from a classic carousel to full-screen layouts
+  (Hexagons, Spiral, Fisheye grid, Tunnel)
+- **12 animated transitions**: Fade, Circle, Slide, Zoom, Ink, Slash, Whip,
+  Glitch, Hyperspace, Burn, Freeze, Dust
+- **Subject cutouts** for Ink and Dust, remembered per wallpaper
+- **Hotkeys** for next / previous / random without opening the picker
+- **Scriptable**: trigger everything from other tools via named events
+- Works with the **Desktop Clock** mod from the same repo, which switches
+  layout at exactly the right moment so it never flashes the old one
 
+## 🚀 Quick start
 
-### Ink transition
+1. Install and enable the mod.
+2. Press `Ctrl+Alt+Shift+W`.
+3. The first time, choose the folder that contains your wallpapers.
+4. Browse, press `Enter`, and enjoy the transition.
 
-With the Ink transition, Enter never asks anything: it uses the subject
-remembered for that wallpaper, or ink drops if there is none. Press U to
-choose the *subject* (a PNG with a transparent background, same size as the
-wallpaper); it's remembered per wallpaper. Cancel in that dialog = ink drops.
-Delete = forget the subject.
+**Tip:** for the cleanest result, turn off Windows' own wallpaper fade.
+Press `Win+R`, run `SystemPropertiesPerformance.exe`, choose **Custom**, and
+uncheck **Animate controls and elements inside windows**.
 
-## Hotkeys
+## ⌨️ The picker
 
-Next / previous / random without opening the picker. Editable in the
-settings; empty = off. If one doesn't work, another program (komorebi's
-whkd, for example) already uses it: see the mod's log.
+A strip of your wallpapers appears in the middle of the screen. The one in the
+center is big: that's the preview.
 
-## Triggering it from YASB (or anything else)
+| Key / mouse                      | Does                                   |
+|----------------------------------|----------------------------------------|
+| Left / Right (or A / D), wheel   | browse                                 |
+| Up / Down (Hexagons, Fisheye)    | move a row up / down                   |
+| Home / End, PageUp / PageDown    | first / last, 5 back / forward         |
+| Enter / Space, click the middle  | set it (with the transition)           |
+| Click a side picture             | bring it to the middle                 |
+| T                                | change the transition                  |
+| S                                | change the picker style (normal)       |
+| H                                | full-screen styles (Hexagons, Spiral,  |
+|                                  | Fisheye grid, Tunnel)                  |
+| U                                | choose a subject cutout (Ink / Dust)   |
+| F                                | choose another folder                  |
+| Esc, click anywhere else         | close                                  |
 
-The mod creates named events. Setting one triggers the action:
+Extra controls in the full-screen styles:
+- **Hexagons:** the mouse hover selects, click sets.
+- **Fisheye:** the wheel or drag scrolls rows.
+- **Tunnel:** arrows or wheel fly forward / back, click a frame to pick it.
+
+## 🌌 Ink and Dust: subject cutouts
+
+These two transitions can wrap around the main subject of your wallpaper, such
+as a character or a mountain, using a **PNG cutout** (transparent background,
+**same size as the wallpaper**).
+
+1. Select the wallpaper in the picker and press `T` until Ink or Dust is chosen.
+2. Press `U` and pick the cutout PNG. It's remembered **per wallpaper**.
+3. Press `Delete` in the picker to forget the cutout. `Cancel` in the dialog falls back to the
+   no-cutout version.
+
+Without a cutout, Ink uses ink drops and Dust uses a wind wave.
+`Enter` never asks anything: it uses the cutout saved for that wallpaper.
+
+Ready-made cutouts for the sample wallpapers are in the `cutout/` folder of the
+GitHub repo.
+
+## 🎲 Hotkeys
+
+Next / previous / random wallpaper without opening the picker. They are editable
+in the settings, and an empty field means off. If one doesn't work, another
+program (komorebi's whkd, for example) is already using it. Check the mod's log.
+
+## 🔌 Triggering it from other tools
+
+The mod creates named events. Setting one runs the action, so it works with
+status bars, scripts, Stream Deck, task scheduler and so on.
 
 | Event                        | Action        |
 |------------------------------|---------------|
@@ -68,9 +111,59 @@ The mod creates named events. Setting one triggers the action:
 | `Local\FastWallpaper.Prev`   | previous      |
 | `Local\FastWallpaper.Random` | random        |
 
-PowerShell one-liner (a YASB custom widget can run it):
+PowerShell one-liner:
 
     powershell -NoProfile -WindowStyle Hidden -Command "[Threading.EventWaitHandle]::OpenExisting('Local\FastWallpaper.Picker').Set()"
+
+
+## Good to know
+
+- **It changes your Windows wallpaper setting.** Choosing a wallpaper sets it
+  through Windows itself, the same as Settings > Personalization > Background.
+  Windows saves it in your profile, so the last wallpaper stays after you
+  disable or remove the mod. It also replaces a Slideshow or Windows Spotlight
+  background. The mod writes nothing else outside Windhawk's own storage.
+- **It runs in its own process.** The mod runs in a separate Windhawk process,
+  not inside Explorer, so a problem in it can't take the taskbar down.
+- **The heavy transitions use memory.** Each one builds full-screen pictures,
+  which can take a few hundred MB at 4K, more with "All monitors". On a
+  low-memory PC, use Fade, Circle, Slide or Zoom.
+- **Why a separate mod?** Simple Wallpaper Switcher is a light picker with
+  simple transitions. This mod is a much larger engine: 12 picker layouts,
+  8 pixel-based transitions (Ink, Slash, Whip, Glitch, Hyperspace, Burn,
+  Freeze, Dust), per-wallpaper subject cutouts, hotkeys and named events for
+  next / previous / random, and cooperation with the Desktop Clock and Audio
+  Visualizer mods. Folding all of that into a small mod would change its
+  scope, so it is kept separate.
+- **License.** GPL-3.0, because part of the code comes from the Mac Island &
+  Dock mod.
+
+## 🧩 Part of a bigger setup
+
+This mod is part of **windhawk-wallpaper-adaptive-widgets**, a desktop that
+changes with your wallpaper:
+
+- 🎵 **Audio Visualizer + Lyrics**: remembers its layout per wallpaper
+- 🕒 **Desktop Clock**: its style and position change per wallpaper
+- 🖼️ **Sample wallpapers and cutouts** for the "behind the subject" 3D effect
+
+👉 **https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets**
+
+## 🤝 Support and contributing
+
+- 🐛 Bug or feature request? Open an issue on GitHub.
+- 🔧 Want to add a transition or picker style? Pull requests are welcome.
+- 🖼️ Made a nice wallpaper + cutout combo? Share it in the repo.
+- ⭐ A star on GitHub helps other people find the project.
+
+## 🙏 Credits
+
+- Built on top of the **Mac Island & Dock** Windhawk mod
+- **Ink transition** inspired by [pocket-dots](https://github.com/diegoMalagrida/pocket-dots)
+  by diegoMalagrida
+- Many ideas inspired by [skwd-wall](https://github.com/liixini/skwd-wall)
+  by liixini
+- Made by **sarthakaksh**
 */
 // ==/WindhawkModReadme==
 
@@ -163,7 +256,7 @@ PowerShell one-liner (a YASB custom widget can run it):
   - spiral: Spiral (circles gliding along a double spiral)
   - fisheye: Fisheye grid (tidy grid, tiles swell near the mouse)
   - tunnel: Depth tunnel (frames on corridor walls, fly through)
-- ambient: true
+- ambient: false
   $name: Ambient backdrop
   $description: Full-screen picker styles show a blurred, darkened copy of the selected wallpaper behind them (cross-fades as you browse). Off = flat dark dim.
 - monitors: cursor
@@ -218,11 +311,12 @@ constexpr UINT WM_APP_RELOAD = WM_APP + 1;
 constexpr UINT WM_APP_PICKFOLDER = WM_APP + 2;
 constexpr UINT WM_APP_THUMB = WM_APP + 3;
 constexpr UINT WM_APP_PICKSUBJECT = WM_APP + 4;
-// Message of the Desktop Clock Widget mod (same explorer.exe process): "the
+// Message of the Desktop Clock Widget mod, posted to its control window: "the
 // wallpaper was just changed, switch your layout now". Ignored if that mod
 // isn't loaded.
 constexpr UINT kClockWallpaperNow = WM_APP + 2;
 constexpr UINT WM_APP_STEPDONE = WM_APP + 5;
+constexpr UINT WM_APP_CLOSEDIALOG = WM_APP + 6;
 
 // Windows showing a new wallpaper: looked at this often, for this long at
 // most; without a look, the transition's window goes after a moment.
@@ -268,6 +362,14 @@ constexpr bool IsFullStyle(int style) {
 std::atomic<bool> g_unloading{false};
 std::atomic<int> g_threads{0};  // every worker thread of the mod
 std::atomic<int> g_busy{0};     // transitions running
+// Set when a new wallpaper was requested while a transition is still in its
+// "hold" phase: the running one ends its hold early.
+std::atomic<bool> g_skipHold{false};
+// A picker choice made while a transition was running (main thread only): it
+// runs as soon as that transition ends instead of being dropped.
+std::wstring g_pendingApplyPath;
+std::wstring g_pendingApplySubject;
+bool g_applyPending = false;
 std::atomic<unsigned> g_carouselGeneration{0};
 // Ink look (percent), read by the transition threads.
 std::atomic<int> g_inkLine{60};
@@ -276,8 +378,58 @@ std::atomic<int> g_inkRibbon{70};
 std::atomic<int> g_whipLight{0};  // Whip backdrop: 0 dark, 1 beige
 std::atomic<int> g_whipSpin{2};   // Whip spin, in half turns
 
-HANDLE g_mutex = nullptr;
 HANDLE g_thread = nullptr;
+IFileDialog* g_openDialog = nullptr;  // (main thread only) while a dialog shows
+
+// Duplicate handles of every thread the mod starts, so unloading can wait
+// until each one has really exited.
+std::vector<HANDLE> g_workers;
+SRWLOCK g_workersLock = SRWLOCK_INIT;
+
+HANDLE StartTrackedThread(LPSECURITY_ATTRIBUTES attributes,
+                          SIZE_T stackSize,
+                          LPTHREAD_START_ROUTINE start,
+                          LPVOID parameter,
+                          DWORD flags,
+                          LPDWORD threadId) {
+    HANDLE thread =
+        CreateThread(attributes, stackSize, start, parameter, flags, threadId);
+    HANDLE copy = nullptr;
+    if (thread && DuplicateHandle(GetCurrentProcess(), thread,
+                                  GetCurrentProcess(), &copy, SYNCHRONIZE,
+                                  FALSE, 0)) {
+        AcquireSRWLockExclusive(&g_workersLock);
+        // Let go of the ones that already finished.
+        g_workers.erase(
+            std::remove_if(g_workers.begin(), g_workers.end(),
+                           [](HANDLE handle) {
+                               if (WaitForSingleObject(handle, 0) !=
+                                   WAIT_OBJECT_0) {
+                                   return false;
+                               }
+                               CloseHandle(handle);
+                               return true;
+                           }),
+            g_workers.end());
+        g_workers.push_back(copy);
+        ReleaseSRWLockExclusive(&g_workersLock);
+    }
+    return thread;
+}
+
+// Untracked thread for short helpers that are joined inside the same function.
+inline HANDLE RawCreateThread(LPSECURITY_ATTRIBUTES attributes,
+                              SIZE_T stackSize,
+                              LPTHREAD_START_ROUTINE start,
+                              LPVOID parameter,
+                              DWORD flags,
+                              LPDWORD threadId) {
+    return CreateThread(attributes, stackSize, start, parameter, flags,
+                        threadId);
+}
+
+// Every CreateThread below goes through the tracker.
+#define CreateThread StartTrackedThread
 HANDLE g_stop = nullptr;
 HANDLE g_events[4] = {};  // picker, next, prev, random
 volatile HWND g_hwnd = nullptr;
@@ -523,7 +675,7 @@ void LoadConfig() {
     g_inkRibbon = std::clamp(Wh_GetIntSetting(L"inkRibbonWidth"), 20, 300);
     const std::wstring m = GetSettingString(L"monitors");
     g_cfg.monitors = m == L"primary" ? 1 : m == L"all" ? 2 : 0;
-    g_cfg.ambient = false;  // no blurred wallpaper glow behind full-screen styles
+    g_cfg.ambient = Wh_GetIntSetting(L"ambient") != 0;
     g_cfg.hotkeys[ActionPicker] = GetSettingString(L"hotkeyPicker");
     g_cfg.hotkeys[ActionNext] = GetSettingString(L"hotkeyNext");
     g_cfg.hotkeys[ActionPrev] = GetSettingString(L"hotkeyPrev");
@@ -1445,6 +1597,7 @@ struct InkAnim {
 
         InkNoise noise;
         noise.Build(size, std::random_device{}());
+        if (g_unloading) return false;
         std::vector<uint16_t> T;
         subject = false;
         if (!subjectPath.empty()) {
@@ -1484,6 +1637,7 @@ struct InkAnim {
             }
         }
         if (!subject) {
+            if (g_unloading) return false;
             lines.clear();
             InkBuildSplatter(size, noise, &T);
         }
@@ -2297,7 +2451,7 @@ struct WhipAnim {
                 }
                 jobs[i] = {this, y0, y1, &fr};
                 HANDLE th =
-                    CreateThread(nullptr, 0, WhipWorker, &jobs[i], 0, nullptr);
+                    RawCreateThread(nullptr, 0, WhipWorker, &jobs[i], 0, nullptr);
                 if (th) {
                     threads[started++] = th;
                 } else {
@@ -2689,7 +2843,7 @@ struct WarpAnim {
                         break;
                     }
                     jobs[i] = {this, y0, y1, &p};
-                    HANDLE th = CreateThread(nullptr, 0, WarpWorker, &jobs[i],
+                    HANDLE th = RawCreateThread(nullptr, 0, WarpWorker, &jobs[i],
                                              0, nullptr);
                     if (th) {
                         threads[started++] = th;
@@ -2888,7 +3042,9 @@ struct BurnAnim {
         nz.assign(N, 0);
         grain.assign(N, 0);
         float maxRaw = 1.0f;
+        if (g_unloading) return false;
         for (int y = 0; y < H; y++) {
+            if (g_unloading) return false;
             for (int x = 0; x < W; x++) {
                 const size_t i = (size_t)y * W + x;
                 const float n = noise.At((float)x, (float)y);  // -1..1
@@ -3478,6 +3634,7 @@ struct FreezeAnim {
         grain.assign(N, 0);
         float maxRaw = 1.0f;
         for (int y = 0; y < H; y++) {
+            if (g_unloading) return false;
             for (int x = 0; x < W; x++) {
                 const size_t i = (size_t)y * W + x;
                 const float n = noise.At((float)x, (float)y);  // -1..1
@@ -3650,7 +3807,7 @@ struct FreezeAnim {
                         continue;
                     }
                     jobs[i] = {this, cut[i], cut[i + 1] - 1, P, tick};
-                    HANDLE th = CreateThread(nullptr, 0, FreezeWorker, &jobs[i],
+                    HANDLE th = RawCreateThread(nullptr, 0, FreezeWorker, &jobs[i],
                                              0, nullptr);
                     if (th) {
                         threads[started++] = th;
@@ -3937,6 +4094,7 @@ struct DustAnim {
         const int cell = std::max(2, (int)std::lround(2.2f * sc));
         float maxRaw = 1.0f;
         for (int y = 0; y < H; y++) {
+            if (g_unloading) return false;
             for (int x = 0; x < W; x++) {
                 const size_t i = (size_t)y * W + x;
                 const float e = raw[i];
@@ -4272,6 +4430,8 @@ static void PlaceTransitionWindow(HWND window, bool coverWidgets = true) {
 
 DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     std::unique_ptr<WallpaperChange> change((WallpaperChange*)parameter);
+    const double tThreadStart = NowSeconds();
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     // (In the monitor's real pixels.)
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -4537,6 +4697,8 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     if (change->transition == Transition::Warp && !warpReady) {
         change->transition = Transition::Circle;  // (it couldn't start)
     }
+    Wh_Log(L"Transition %d ready %.0f ms after the thread started",
+           (int)change->transition, (NowSeconds() - tThreadStart) * 1000.0);
     const POINT position{change->monitor.left, change->monitor.top};
     // Placed above the desktop, the clock widget and the YASB bar, but still
     // under normal app windows (see PlaceTransitionWindow).
@@ -4560,6 +4722,8 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
         const double start = NowSeconds();
         bool shown = false;
         int frameCount = 0;
+        int totalFrames = 0;
+        double lastFrameAt = start, worstFrame = 0, firstFrame = 0;
         for (;;) {
             const double t =
                 std::clamp((NowSeconds() - start) / length, 0.0, 1.0);
@@ -4648,6 +4812,16 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                     break;
             }
             canvas.End(window, position, 255);
+            {
+                const double nowF = NowSeconds();
+                if (totalFrames == 0) {
+                    firstFrame = nowF - start;
+                } else {
+                    worstFrame = std::max(worstFrame, nowF - lastFrameAt);
+                }
+                lastFrameAt = nowF;
+                totalFrames++;
+            }
             if (!shown) {
                 ShowWindow(window, SW_SHOWNOACTIVATE);
                 placeOverDesktop();
@@ -4656,6 +4830,11 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                 placeOverDesktop();  // the bar may have re-raised itself
             }
             if (t >= 1 || g_unloading) {
+                Wh_Log(L"Transition %d: %d frames in %.2f s (avg %.1f ms), "
+                       L"first frame %.0f ms, worst frame %.0f ms",
+                       (int)change->transition, totalFrames, length,
+                       length * 1000.0 / std::max(1, totalFrames),
+                       firstFrame * 1000.0, worstFrame * 1000.0);
                 break;
             }
             WaitForFrame();
@@ -4695,7 +4874,7 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     // showing the new wallpaper, so the picture must stay up longer.
     {
         const double probeStart = NowSeconds();
-        for (int i = 0; i < 6 && !g_unloading; i++) {
+        for (int i = 0; i < 6 && !g_unloading && !g_skipHold; i++) {
             WaitForFrame();
         }
         const double perFrame = (NowSeconds() - probeStart) / 6.0;
@@ -4748,7 +4927,7 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
             // Waits in short slices (ends at once on unload) and keeps the
             // still picture under the widgets.
             const double holdEnd = NowSeconds() + holdSeconds;
-            while (!g_unloading) {
+            while (!g_unloading && !g_skipHold) {
                 const double left = holdEnd - NowSeconds();
                 if (left <= 0) {
                     break;
@@ -4814,6 +4993,14 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
 // Which monitors, and starting a change
 // ---------------------------------------------------------------------------
 
+BOOL CALLBACK EnumMonitorsProc(HMONITOR monitor, HDC, LPRECT, LPARAM param) {
+    MONITORINFO info{sizeof(info)};
+    if (GetMonitorInfo(monitor, &info)) {
+        ((std::vector<RECT>*)param)->push_back(info.rcMonitor);
+    }
+    return TRUE;
+}
+
 std::vector<RECT> TargetMonitors(POINT cursor) {
     std::vector<RECT> monitors;
     auto add = [&](HMONITOR monitor) {
@@ -4823,16 +5010,8 @@ std::vector<RECT> TargetMonitors(POINT cursor) {
         }
     };
     if (g_cfg.monitors == 2) {
-        EnumDisplayMonitors(
-            nullptr, nullptr,
-            [](HMONITOR monitor, HDC, LPRECT, LPARAM param) -> BOOL {
-                MONITORINFO info{sizeof(info)};
-                if (GetMonitorInfo(monitor, &info)) {
-                    ((std::vector<RECT>*)param)->push_back(info.rcMonitor);
-                }
-                return TRUE;
-            },
-            (LPARAM)&monitors);
+        EnumDisplayMonitors(nullptr, nullptr, EnumMonitorsProc,
+                            (LPARAM)&monitors);
     } else if (g_cfg.monitors == 1) {
         add(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY));
     } else {
@@ -4875,6 +5054,7 @@ void ApplyWallpaper(const std::wstring& path,
     if (g_busy > 0 || g_unloading) {
         return;
     }
+    g_skipHold = false;
     const double seconds =
         g_cfg.durationMs <= 0 ? 0.0
         : g_cfg.transition == (int)Transition::Ink
@@ -4923,6 +5103,20 @@ void ApplyWallpaper(const std::wstring& path,
     Wh_SetStringValue(L"lastPath", path.c_str());
 }
 
+// Like ApplyWallpaper, but a request made while a transition is still running
+// is queued (and that transition's hold is cut short) instead of being lost.
+void RequestWallpaper(const std::wstring& path,
+                      const std::wstring& subject = L"") {
+    if (g_busy > 0 && !g_unloading) {
+        g_pendingApplyPath = path;
+        g_pendingApplySubject = subject;
+        g_applyPending = true;
+        g_skipHold = true;
+        return;
+    }
+    ApplyWallpaper(path, true, subject);
+}
+
 int IndexOfPath(const std::vector<std::wstring>& paths,
                 const std::wstring& path) {
     if (path.empty()) {
@@ -4945,6 +5139,7 @@ void StepWallpaper(int step) {
         // wins) and do it when that transition ends.
         g_pendingStep = step;
         g_stepPending = true;
+        g_skipHold = true;
         return;
     }
     g_stepPending = false;
@@ -9258,9 +9453,6 @@ void CarMove(int delta) {
 // uses the subject remembered for it, or asks for one (`chooseSubject`: asks
 // even if there is one).
 void CarApply(bool chooseSubject = false) {
-    if (g_busy > 0) {
-        return;
-    }
     const std::wstring path = g_car.paths[CarIndex(g_car.target)];
     std::wstring subject;
     if (UsesSubject(g_cfg.transition)) {
@@ -9278,7 +9470,7 @@ void CarApply(bool chooseSubject = false) {
         }
     }
     ClosePanel();
-    ApplyWallpaper(path, true, subject);
+    RequestWallpaper(path, subject);
 }
 
 // The last non-hexagon style, so H / S can come back to it from the grid
@@ -9744,19 +9936,11 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
 }
 
 void BringToFront(HWND hwnd) {
-    // (A process that didn't get the last input may not take the front: the
-    // front window's input is joined for a moment.)
-    HWND front = GetForegroundWindow();
-    const DWORD frontThread =
-        front ? GetWindowThreadProcessId(front, nullptr) : 0;
-    const DWORD thisThread = GetCurrentThreadId();
-    const bool attached =
-        frontThread && frontThread != thisThread &&
-        AttachThreadInput(thisThread, frontThread, TRUE);
+    // An empty input event lets SetForegroundWindow succeed when this process
+    // didn't receive the last input (for example, a named event started it).
+    INPUT input{};
+    SendInput(1, &input, sizeof(INPUT));
     SetForegroundWindow(hwnd);
-    if (attached) {
-        AttachThreadInput(thisThread, frontThread, FALSE);
-    }
     SetFocus(hwnd);
 }
 
@@ -9980,7 +10164,13 @@ std::wstring PickFolder(HWND owner) {
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
     dialog->SetTitle(L"The folder with your wallpapers");
-    if (FAILED(dialog->Show(owner))) {
+    if (g_unloading) {
+        return result;
+    }
+    g_openDialog = dialog.Get();
+    const HRESULT shown = dialog->Show(owner);
+    g_openDialog = nullptr;
+    if (FAILED(shown)) {
         return result;
     }
     ComPtr<IShellItem> item;
@@ -10012,7 +10202,13 @@ std::wstring PickSubject(HWND owner) {
     dialog->SetTitle(
         L"Subject of this wallpaper (PNG, transparent background, same size). "
         L"Cancel = ink drops, no subject");
-    if (FAILED(dialog->Show(owner))) {
+    if (g_unloading) {
+        return result;
+    }
+    g_openDialog = dialog.Get();
+    const HRESULT shown = dialog->Show(owner);
+    g_openDialog = nullptr;
+    if (FAILED(shown)) {
         return result;
     }
     ComPtr<IShellItem> item;
@@ -10061,9 +10257,16 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
             RegisterHotkeys();
             return 0;
         case WM_APP_STEPDONE:
-            if (g_stepPending && g_busy == 0 && !g_unloading) {
-                g_stepPending = false;
-                StepWallpaper(g_pendingStep);
+            if (g_busy == 0 && !g_unloading) {
+                if (g_applyPending) {
+                    g_applyPending = false;
+                    g_stepPending = false;
+                    ApplyWallpaper(g_pendingApplyPath, true,
+                                   g_pendingApplySubject);
+                } else if (g_stepPending) {
+                    g_stepPending = false;
+                    StepWallpaper(g_pendingStep);
+                }
             }
             return 0;
         case WM_TIMER:
@@ -10098,9 +10301,14 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
                 Wh_SetStringValue(InkSubjectKey(wallpaper).c_str(),
                                   subject.c_str());
             }
-            ApplyWallpaper(wallpaper, true, subject);
+            RequestWallpaper(wallpaper, subject);
             return 0;
         }
+        case WM_APP_CLOSEDIALOG:
+            if (g_openDialog) {
+                g_openDialog->Close(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+            }
+            return 0;
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
@@ -10176,15 +10384,20 @@ DWORD WINAPI MainThreadProc(LPVOID) {
 // Windhawk entry points
 // ---------------------------------------------------------------------------
 
-BOOL Wh_ModInit() {
-    // Only one explorer.exe process runs the mod.
-    g_mutex = CreateMutex(nullptr, FALSE, L"Local\\FastWallpaperSwitcherMod");
-    if (g_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
-        return TRUE;
-    }
+BOOL WhTool_ModInit() {
     g_unloading = false;
+    SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+    // Keep this background process off the efficiency cores and the coarse
+    // timers Windows gives to throttled processes.
+    for (ULONG flag : {PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                       PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION}) {
+        PROCESS_POWER_THROTTLING_STATE throttle{};
+        throttle.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+        throttle.ControlMask = flag;
+        throttle.StateMask = 0;
+        SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling,
+                              &throttle, sizeof(throttle));
+    }
     g_stop = CreateEvent(nullptr, TRUE, FALSE, nullptr);
     g_events[ActionPicker] =
         CreateEvent(nullptr, FALSE, FALSE, L"Local\\FastWallpaper.Picker");
@@ -10194,11 +10407,15 @@ BOOL Wh_ModInit() {
         CreateEvent(nullptr, FALSE, FALSE, L"Local\\FastWallpaper.Prev");
     g_events[ActionRandom] =
         CreateEvent(nullptr, FALSE, FALSE, L"Local\\FastWallpaper.Random");
+    if (!g_stop || !g_events[0] || !g_events[1] || !g_events[2] ||
+        !g_events[3]) {
+        return FALSE;
+    }
     g_thread = CreateThread(nullptr, 0, MainThreadProc, nullptr, 0, nullptr);
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     // What the settings page says wins over what the picker chose.
     Wh_DeleteValue(L"pickedFolder");
     Wh_DeleteValue(L"pickedTransition");
@@ -10208,17 +10425,33 @@ void Wh_ModSettingsChanged() {
     }
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     g_unloading = true;
     if (g_thread) {
         SetEvent(g_stop);
-        WaitForSingleObject(g_thread, 5000);
+        // Ends an open file dialog (its message loop runs on that thread).
+        if (HWND hwnd = g_hwnd) {
+            PostMessage(hwnd, WM_APP_CLOSEDIALOG, 0, 0);
+        }
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
-        // The transitions and picture threads still running.
-        for (int i = 0; i < 100 && g_threads > 0; i++) {
-            Sleep(50);
+    }
+    // The transitions and picture threads: wait until each one has really
+    // exited, not just counted itself out.
+    for (;;) {
+        HANDLE worker = nullptr;
+        AcquireSRWLockExclusive(&g_workersLock);
+        if (!g_workers.empty()) {
+            worker = g_workers.back();
+            g_workers.pop_back();
         }
+        ReleaseSRWLockExclusive(&g_workersLock);
+        if (!worker) {
+            break;
+        }
+        WaitForSingleObject(worker, INFINITE);
+        CloseHandle(worker);
     }
     for (HANDLE& handle : g_events) {
         if (handle) {
@@ -10230,8 +10463,183 @@ void Wh_ModUninit() {
         CloseHandle(g_stop);
         g_stop = nullptr;
     }
-    if (g_mutex) {
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
     }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
