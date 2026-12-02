@@ -2460,6 +2460,20 @@ static std::atomic<bool> g_overlayIdle{false};
 // True while one opaque window from another process fully covers everything the
 // overlay draws. Written only by UpdateVisualizerOcclusion() (overlay thread).
 static std::atomic<bool> g_visualizerOccluded{false};
+
+// Live wallpaper (Wallpaper Engine / Lively / ...) handling. While active, the whole
+// overlay (bars, lyrics, album widget, cutout) is hidden and completely idle.
+static std::atomic<bool> g_liveWallpaperActive{false};
+static HWND g_liveWallpaperHwnd = nullptr;        // overlay thread only
+static DWORD g_liveWallpaperPid = 0;              // overlay thread only
+static ULONGLONG g_liveWallpaperCheckDueMs = 0;   // overlay thread only, 0 = nothing pending
+static bool g_liveWallpaperConfirmingEnd = false; // overlay thread only
+static HWINEVENTHOOK g_liveWallpaperParentHook = nullptr;
+static HWINEVENTHOOK g_liveWallpaperEndHook = nullptr;
+// Set by the Fast Wallpaper Switcher when it starts a Wallpaper Engine wallpaper.
+static HANDLE g_hLiveWallpaperStartEvent = nullptr;
+// While non-zero (tick count), the overlay stays hidden even if the live window isn't found yet.
+static ULONGLONG g_liveWallpaperPendingUntilMs = 0;
 // True from the moment a wallpaper change is detected until the new layout has
 // been rendered. All overlay windows are hidden meanwhile. (overlay thread)
 static std::atomic<bool> g_overlayWallpaperHold{false};
@@ -7315,12 +7329,12 @@ static bool IsAlbumColorMode() {
 }
 
 static bool IsAlbumColorCaptureNeeded() {
-    // Disk artwork/session polling is demand-driven by the Player popup.
-    // When the popup is closed, a Disk section alone must not keep the worker
-    // alive during games or other unrelated workloads.
-    return IsAlbumColorMode() ||
-           (EqIsLayoutWidgetPresent(EQ_LAYOUT_DISK) &&
-            g_eqPlayerPopupOpen.load(std::memory_order_acquire));
+    const bool diskNeedsIt = EqIsLayoutWidgetPresent(EQ_LAYOUT_DISK) &&
+                             g_eqPlayerPopupOpen.load(std::memory_order_acquire);
+    // Live wallpaper hides every desktop consumer; only the Player Disk may remain.
+    if (g_liveWallpaperActive.load(std::memory_order_acquire))
+        return diskNeedsIt;
+    return IsAlbumColorMode() || diskNeedsIt;
 }
 
 static void RenderCurveVisualizer(
@@ -10882,6 +10896,8 @@ static bool IsDesktopVisualizerTargetApplicationRunning(
 static bool ShouldShowDesktopVisualizer(const VisualizerSettings& settings) {
     if (!settings.visualizerEnabled)
         return false;
+    if (g_liveWallpaperActive.load(std::memory_order_acquire))
+        return false;
     if (!IsDesktopVisualizerTargetApplicationRunning(settings))
         return false;
     if (settings.hideVisualizerWhenNoMediaPlaying) {
@@ -10906,14 +10922,36 @@ static void OverlayShowHideWindows(bool show) {
         ReassertOverlayZOrder();
 }
 
+static void RenderOverlay(HWND hwnd);
+
 static void ApplyDesktopVisualizerWindowVisibility(bool show) {
     if (g_desktopVisualizerVisible == show)
         return;
 
     g_desktopVisualizerVisible = show;
-    OverlayShowHideWindows(
-        show && !(g_overlayWallpaperHold.load(std::memory_order_acquire) &&
-                  OverlayHoldHidesWindows()));
+
+    const bool holdHides =
+        g_overlayWallpaperHold.load(std::memory_order_acquire) &&
+        OverlayHoldHidesWindows();
+    const bool reallyShow = show && !holdHides;
+
+    if (reallyShow && !g_overlayWindows.empty()) {
+        // The hidden windows still contain the last frame drawn before they
+        // were hidden (the previous wallpaper's layout). Draw a fresh frame
+        // with the current layout BEFORE making them visible, and start the
+        // bars from rest instead of their old heights.
+        std::shared_lock<std::shared_mutex> lock(g_settingsMutex);
+        const int barCount = std::clamp(g_settings.barCount, 1, VIZ_BANDS_MAX);
+        const float restHeight = static_cast<float>(std::clamp(
+            g_settings.minBarHeight, 0, std::max(1, g_settings.maxBarHeight)));
+        for (int i = 0; i < VIZ_BANDS_MAX; ++i)
+            g_currentHeights[i] = i < barCount ? restHeight : 0.0f;
+        ResetCavaSmoothing();
+        for (HWND overlay : g_overlayWindows)
+            RenderOverlay(overlay);
+    }
+
+    OverlayShowHideWindows(reallyShow);
 }
 
 static void UpdateLyricsWorkerDemand(const VisualizerSettings& settings);
@@ -27656,8 +27694,9 @@ static bool CreateOverlayWindowsForSettings(
     // Raised desktop: a new child lands on top of Progman's children, i.e.
     // above the icon layer. Stack it below the icons right away.
     ReassertOverlayZOrder();
-    if (g_overlayWallpaperHold.load(std::memory_order_acquire) &&
-        OverlayHoldHidesWindows())
+    if (!g_desktopVisualizerVisible ||
+        (g_overlayWallpaperHold.load(std::memory_order_acquire) &&
+         OverlayHoldHidesWindows()))
         OverlayShowHideWindows(false);
 
     g_hwndOverlay = g_overlayWindows.front();
@@ -27950,6 +27989,12 @@ static ULONGLONG OverlayQpcNow() {
 
 static void ArmOverlayRenderTimer(
     const VisualizerSettings& settings, bool resetDeadline) {
+    // Live wallpaper showing and no Player popup: nothing to render, no timer at all.
+    if (g_liveWallpaperActive.load(std::memory_order_acquire) &&
+        !g_eqPlayerPopupOpen.load(std::memory_order_acquire)) {
+        DisarmOverlayRenderTimer();
+        return;
+    }
     if (!EnsureOverlayRenderTimer() || g_overlayQpcFrequency.QuadPart <= 0)
         return;
 
@@ -28735,6 +28780,225 @@ static HWND ResolveOverlayDesktopParent(int placementSetting) {
                placement.wallpaperWorkerW, placement.renderMode);
     }
     return placement.parent;
+}
+
+// ===========================================================================
+// Live wallpaper detection (Wallpaper Engine / Lively / ...)
+// ===========================================================================
+// A live wallpaper host parents a foreign-process window under Progman/WorkerW
+// covering the monitor. Detection is event-driven (WinEvent hooks) with a tiny
+// safety scan from the 5 s shell tick. Everything here runs on the overlay thread.
+
+static bool IsLiveWallpaperChild(HWND child, const RECT& target) {
+    if (!IsWindowVisible(child))
+        return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(child, &pid);
+    if (!pid || pid == GetCurrentProcessId())
+        return false;  // our own desktop / icon layer / overlays
+    RECT r{};
+    if (!GetWindowRect(child, &r))
+        return false;
+    constexpr LONG tol = 2;
+    return r.left <= target.left + tol && r.top <= target.top + tol &&
+           r.right >= target.right - tol && r.bottom >= target.bottom - tol;
+}
+
+static bool FindLiveWallpaperIn(HWND parent, const RECT& target,
+                                HWND& outHwnd, DWORD& outPid) {
+    if (!parent)
+        return false;
+    for (HWND c = GetWindow(parent, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+        if (IsLiveWallpaperChild(c, target)) {
+            outHwnd = c;
+            GetWindowThreadProcessId(c, &outPid);
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool ScanForLiveWallpaper(HWND& outHwnd, DWORD& outPid) {
+    HWND progman = FindDesktopProgman();
+    if (!progman)
+        return false;
+    const RECT target = GetOverlayTargetScreenRect(GetSettingsSnapshot());
+
+    if (FindLiveWallpaperIn(progman, target, outHwnd, outPid))
+        return true;
+
+    // Raised desktop (Win11 24H2+): WorkerW children of Progman.
+    for (HWND w = FindWindowExW(progman, nullptr, L"WorkerW", nullptr); w;
+         w = FindWindowExW(progman, w, L"WorkerW", nullptr)) {
+        if (FindLiveWallpaperIn(w, target, outHwnd, outPid))
+            return true;
+    }
+
+    // Classic desktop: the wallpaper WorkerW is a top-level window of this process.
+    for (HWND w = FindWindowExW(nullptr, nullptr, L"WorkerW", nullptr); w;
+         w = FindWindowExW(nullptr, w, L"WorkerW", nullptr)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid != GetCurrentProcessId())
+            continue;
+        if (FindLiveWallpaperIn(w, target, outHwnd, outPid))
+            return true;
+    }
+    return false;
+}
+
+static void ScheduleLiveWallpaperCheck(ULONGLONG delayMs = 400) {
+    g_liveWallpaperCheckDueMs = GetTickCount64() + delayMs;  // never 0
+}
+
+// A window of another process got a new parent: only care if it is a desktop layer.
+static void CALLBACK LiveWallpaperParentChangeProc(
+    HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
+    if (!hwnd || idObject != OBJID_WINDOW || idChild != CHILDID_SELF)
+        return;
+    if (hwnd != g_liveWallpaperHwnd) {
+        wchar_t cls[16]{};
+        HWND parent = GetAncestor(hwnd, GA_PARENT);
+        if (!parent || !GetClassNameW(parent, cls, ARRAYSIZE(cls)))
+            return;
+        if (wcscmp(cls, L"WorkerW") != 0 && wcscmp(cls, L"Progman") != 0)
+            return;
+    }
+    ScheduleLiveWallpaperCheck();
+}
+
+// Only installed while a live wallpaper is active, scoped to its process.
+static void CALLBACK LiveWallpaperEndProc(
+    HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
+    if (event == EVENT_OBJECT_SHOW || idObject != OBJID_WINDOW || idChild != CHILDID_SELF)
+        return;
+    if (hwnd && hwnd == g_liveWallpaperHwnd)
+        ScheduleLiveWallpaperCheck();
+}
+
+static void SetLiveWallpaperActive(bool active, HWND hwnd, DWORD pid) {
+    // Process-scoped "window gone" hook follows the live wallpaper's process.
+    if (g_liveWallpaperEndHook && (!active || pid != g_liveWallpaperPid)) {
+        UnhookWinEvent(g_liveWallpaperEndHook);
+        g_liveWallpaperEndHook = nullptr;
+    }
+    g_liveWallpaperHwnd = active ? hwnd : nullptr;
+    g_liveWallpaperPid = active ? pid : 0;
+    if (active && pid && !g_liveWallpaperEndHook) {
+        g_liveWallpaperEndHook = SetWinEventHook(
+            EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr,
+            LiveWallpaperEndProc, pid, 0, WINEVENT_OUTOFCONTEXT);
+    }
+
+    if (g_liveWallpaperActive.load(std::memory_order_acquire) == active)
+        return;  // same state, only the tracked window changed
+
+    if (!active && !g_layoutEditActive.load(std::memory_order_acquire)) {
+        // The live wallpaper is going away and the overlay is still hidden.
+        // The normal wallpaper may have changed while polling was paused, so
+        // apply its profile NOW, before anything becomes visible. This
+        // avoids flashing the previous image's layout.
+        g_wallpaperSeenSignature = CurrentWallpaperSignature();
+        g_wallpaperSwitchDueMs = 0;
+        g_wallpaperSwitchRetries = 0;
+        const uint64_t newId = GetCurrentWallpaperId(GetSettingsSnapshot());
+        if (newId != g_wallpaperHandledId) {
+            g_wallpaperHandledId = newId;
+            SwitchToWallpaperProfile(newId);
+        } else {
+            g_backgroundBlurNeedsReload.store(true, std::memory_order_release);
+            if (g_overlayBuiltRenderMode == OVERLAY_RENDER_OPAQUE_HOLDER)
+                RecaptureOverlayWallpapers();
+        }
+        EndWallpaperHold();  // clear any stale hold (no-op if none)
+    }
+
+    g_liveWallpaperActive.store(active, std::memory_order_release);
+    Wh_Log(L"Live wallpaper %s (hwnd=%p pid=%lu)",
+           active ? L"detected: overlay hidden and idle" : L"gone: overlay restored",
+           hwnd, static_cast<unsigned long>(pid));
+
+    if (active) {
+        // Free everything that is only needed for drawing.
+        DestroyForegroundCutoutCache();
+        DestroyBackgroundBlurBitmap();
+        DestroyAlbumWidgetCache();
+    }
+
+    // Hides/shows windows, stops/starts audio + lyrics, then album worker and timer.
+    const VisualizerSettings settings = GetSettingsSnapshot();
+    const bool visible = RefreshDesktopVisualizerRuntime(settings, true);
+    if (IsAlbumColorCaptureNeeded())
+        StartAlbumColorCapture();
+    else
+        StopAlbumColorCapture();
+
+    g_currentOverlayTimerMs = visible
+        ? GetOverlayTimerIntervalMs(settings)
+        : kDesktopVisualizerVisibilityCheckMs;
+    ArmOverlayRenderTimer(settings, true);  // disarms itself while live is active
+
+    if (visible && !g_layoutEditActive.load(std::memory_order_acquire)) {
+        std::shared_lock<std::shared_mutex> lock(g_settingsMutex);
+        for (HWND overlay : g_overlayWindows)
+            RenderOverlay(overlay);
+    }
+}
+
+static void ProcessLiveWallpaperCheck() {
+    if (g_liveWallpaperCheckDueMs == 0 || GetTickCount64() < g_liveWallpaperCheckDueMs)
+        return;
+    g_liveWallpaperCheckDueMs = 0;
+
+    if (g_layoutEditActive.load(std::memory_order_acquire)) {
+        ScheduleLiveWallpaperCheck(1000);  // never change state under the editor
+        return;
+    }
+
+    HWND hwnd = nullptr;
+    DWORD pid = 0;
+    if (ScanForLiveWallpaper(hwnd, pid)) {
+        g_liveWallpaperConfirmingEnd = false;
+        g_liveWallpaperPendingUntilMs = 0;
+        SetLiveWallpaperActive(true, hwnd, pid);
+        return;
+    }
+
+    if (!g_liveWallpaperActive.load(std::memory_order_acquire))
+        return;
+
+    // The switcher said a live wallpaper is starting: WE may need a few
+    // seconds to create/parent its window. Stay hidden and keep looking.
+    if (g_liveWallpaperPendingUntilMs != 0) {
+        if (GetTickCount64() < g_liveWallpaperPendingUntilMs) {
+            ScheduleLiveWallpaperCheck(500);
+            return;
+        }
+        g_liveWallpaperPendingUntilMs = 0;  // gave up, fall through
+    }
+
+    // Wallpaper Engine may destroy and recreate its window when switching
+    // wallpapers. Require a second miss before restoring the overlay.
+    if (!g_liveWallpaperConfirmingEnd) {
+        g_liveWallpaperConfirmingEnd = true;
+        ScheduleLiveWallpaperCheck(1500);
+        return;
+    }
+    g_liveWallpaperConfirmingEnd = false;
+    SetLiveWallpaperActive(false, nullptr, 0);
+}
+
+// Called when the Fast Wallpaper Switcher signals that a Wallpaper Engine
+// wallpaper is starting. Hides everything right away (the switcher's
+// transition picture is still covering the screen at this point).
+static void HandleLiveWallpaperStartRequest() {
+    if (g_layoutEditActive.load(std::memory_order_acquire))
+        return;
+    g_liveWallpaperPendingUntilMs = GetTickCount64() + 15000;
+    g_liveWallpaperConfirmingEnd = false;
+    if (!g_liveWallpaperActive.load(std::memory_order_acquire))
+        SetLiveWallpaperActive(true, nullptr, 0);
+    ScheduleLiveWallpaperCheck(500);
 }
 
 // ===========================================================================
@@ -30970,26 +31234,56 @@ static DWORD WINAPI OverlayThreadProc(LPVOID) {
     g_lastFullscreenCheckMs = GetTickCount64() - 1000;
     PrimeWallpaperProfileSwitching();
 
+    // Event-driven live wallpaper detection (window re-parented into the desktop).
+    g_liveWallpaperParentHook = SetWinEventHook(
+        EVENT_OBJECT_PARENTCHANGE, EVENT_OBJECT_PARENTCHANGE, nullptr,
+        LiveWallpaperParentChangeProc, 0, 0,
+        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    ScheduleLiveWallpaperCheck(0);  // one scan at startup (WE may already be running)
+    g_hLiveWallpaperStartEvent = CreateEventW(
+        nullptr, FALSE, FALSE, L"Local\\WhVisualizer.LiveWallpaperStart");
+
     for (;;) {
-        HANDLE waitHandles[3]{};
+        HANDLE waitHandles[4]{};
         DWORD waitCount = 0;
+        DWORD timerIndex = MAXDWORD, liveIndex = MAXDWORD, notifyIndex = MAXDWORD;
         if (stopEvent)
             waitHandles[waitCount++] = stopEvent;
-        if (g_hOverlayRenderTimer)
+        if (g_hOverlayRenderTimer) {
+            timerIndex = waitCount;
             waitHandles[waitCount++] = g_hOverlayRenderTimer;
-        if (g_hWallpaperChangeNotify)
-            waitHandles[waitCount++] = g_hWallpaperChangeNotify;  // keep last
+        }
+        if (g_hLiveWallpaperStartEvent) {
+            liveIndex = waitCount;
+            waitHandles[waitCount++] = g_hLiveWallpaperStartEvent;
+        }
+        if (g_hWallpaperChangeNotify) {
+            notifyIndex = waitCount;
+            waitHandles[waitCount++] = g_hWallpaperChangeNotify;
+        }
+
+        // Live wallpaper showing and no Player popup: nothing to poll, wake rarely.
+        const bool liveIdle = g_liveWallpaperActive.load(std::memory_order_acquire) &&
+                              !g_eqPlayerPopupOpen.load(std::memory_order_acquire);
 
         // Wake exactly when a pending wallpaper switch is due instead of
         // waiting for the next 100 ms tick.
-        DWORD waitTimeoutMs = 100;
-        if (g_wallpaperSwitchDueMs != 0 &&
+        DWORD waitTimeoutMs = liveIdle ? 1000 : 100;
+        if (!liveIdle && g_wallpaperSwitchDueMs != 0 &&
             !g_layoutEditActive.load(std::memory_order_acquire)) {
             const ULONGLONG t = GetTickCount64();
             waitTimeoutMs = g_wallpaperSwitchDueMs > t
                 ? static_cast<DWORD>(std::min<ULONGLONG>(
                       100, g_wallpaperSwitchDueMs - t))
                 : 1;
+        }
+        if (g_liveWallpaperCheckDueMs != 0) {
+            const ULONGLONG t = GetTickCount64();
+            const DWORD untilCheck = g_liveWallpaperCheckDueMs > t
+                ? static_cast<DWORD>(std::min<ULONGLONG>(
+                      waitTimeoutMs, g_liveWallpaperCheckDueMs - t))
+                : 1;
+            waitTimeoutMs = std::min<DWORD>(waitTimeoutMs, untilCheck);
         }
 
         DWORD waitResult = MsgWaitForMultipleObjects(
@@ -31000,22 +31294,34 @@ static DWORD WINAPI OverlayThreadProc(LPVOID) {
             break;
 
         bool wallpaperNotified = false;
-        if (g_hWallpaperChangeNotify && waitCount > 0 &&
-            waitResult == WAIT_OBJECT_0 + waitCount - 1) {
+        if (notifyIndex != MAXDWORD &&
+            waitResult == WAIT_OBJECT_0 + notifyIndex) {
             FindNextChangeNotification(g_hWallpaperChangeNotify);
             wallpaperNotified = true;
         }
 
-        if (g_hOverlayRenderTimer &&
-            waitResult == WAIT_OBJECT_0 + (stopEvent ? 1 : 0)) {
+        if (liveIndex != MAXDWORD &&
+            waitResult == WAIT_OBJECT_0 + liveIndex) {
+            HandleLiveWallpaperStartRequest();
+        }
+
+        if (timerIndex != MAXDWORD &&
+            waitResult == WAIT_OBJECT_0 + timerIndex) {
             ProcessOverlayRenderTick();
         }
 
         if (g_running.load(std::memory_order_acquire)) {
-            UpdateFullscreenThrottle();
-            UpdateVisualizerOcclusion();
-            PollWallpaperChange(wallpaperNotified);
-            ProcessWallpaperProfileSwitch();
+            ProcessLiveWallpaperCheck();
+
+            const bool liveIdleNow =
+                g_liveWallpaperActive.load(std::memory_order_acquire) &&
+                !g_eqPlayerPopupOpen.load(std::memory_order_acquire);
+            if (!liveIdleNow) {
+                UpdateFullscreenThrottle();
+                UpdateVisualizerOcclusion();
+                PollWallpaperChange(wallpaperNotified);
+                ProcessWallpaperProfileSwitch();
+            }
 
             if (g_eqTrayRefreshBurst.load(std::memory_order_acquire) > 0) {
                 static ULONGLONG lastTrayBurstMs = 0;
@@ -31043,6 +31349,10 @@ static DWORD WINAPI OverlayThreadProc(LPVOID) {
             if (nowMs - lastShellCheckMs >= 5000) {
                 lastShellCheckMs = nowMs;
 
+                // Cheap safety net in case a WinEvent was missed.
+                if (g_liveWallpaperCheckDueMs == 0)
+                    ScheduleLiveWallpaperCheck(0);
+
                 const bool fullscreen =
                     g_fullscreenThrottleActive.load(std::memory_order_acquire);
                 if (g_eqIsWindows11)
@@ -31050,7 +31360,7 @@ static DWORD WINAPI OverlayThreadProc(LPVOID) {
                 else
                     EqEnsureNativeTrayIcon();
 
-                if (!fullscreen &&
+                if (!fullscreen && !liveIdleNow &&
                     !g_layoutEditActive.load(std::memory_order_acquire)) {
                     const VisualizerSettings settings = GetSettingsSnapshot();
                     HWND currentDesktopParent =
@@ -31130,6 +31440,21 @@ static DWORD WINAPI OverlayThreadProc(LPVOID) {
     }
 
 overlay_exit:
+    if (g_liveWallpaperParentHook) {
+        UnhookWinEvent(g_liveWallpaperParentHook);
+        g_liveWallpaperParentHook = nullptr;
+    }
+    if (g_liveWallpaperEndHook) {
+        UnhookWinEvent(g_liveWallpaperEndHook);
+        g_liveWallpaperEndHook = nullptr;
+    }
+    g_liveWallpaperActive.store(false, std::memory_order_release);
+    g_liveWallpaperHwnd = nullptr;
+    g_liveWallpaperPendingUntilMs = 0;
+    if (g_hLiveWallpaperStartEvent) {
+        CloseHandle(g_hLiveWallpaperStartEvent);
+        g_hLiveWallpaperStartEvent = nullptr;
+    }
     UnregisterHotKey(nullptr, kLayoutEditorHotkeyId);
     CloseWallpaperChangeWatch();
     if (g_volumeKeyHook) {
