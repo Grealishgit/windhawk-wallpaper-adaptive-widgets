@@ -153,6 +153,7 @@ Profiles saved by older versions load as the Classic style.
 #include <dwrite.h>
 #include <dwrite_3.h>
 #include <shobjidl.h>
+#include <tlhelp32.h>
 #include <vector>
 
 #include <algorithm>
@@ -172,6 +173,7 @@ static const wchar_t kLocale[] = L"en-US";
 
 #define WM_APP_RELOAD (WM_APP + 1)
 #define WM_APP_WALLPAPER_NOW (WM_APP + 2)  // posted by another mod right after it sets a wallpaper
+#define WM_APP_LIVE_NOW (WM_APP + 3)       // wParam 1: a live wallpaper is starting (hide now), 2: re-check now
 #define TIMER_TICK 1
 #define TIMER_WALL 2   // one-shot: switch the clock layout after the wallpaper delay
 #define TIMER_WPOLL 3  // short fast poll right after the shell announces a wallpaper change
@@ -369,6 +371,9 @@ static bool g_attachedOnce = false;
 static bool g_dpiSet = false;
 static bool g_editing = false;
 static bool g_clockNeedsShow = true;  // true when the mod itself must show the clock (first start, after the editor)
+static bool g_liveHidden = false;     // true while a live wallpaper (Wallpaper Engine) is on screen: clock stays hidden
+static ULONGLONG g_liveForceUntil = 0;  // the clock counts as "live" until this time even if no live window is seen yet
+static int g_liveTick = 1;              // counts ticks between live-wallpaper checks
 static DragState g_drag;
 static int g_hexSlot = -1;     // >= 0 while a hex color is being typed (the color slot it is for)
 static std::wstring g_hexBuf;  // hex digits typed so far
@@ -654,6 +659,97 @@ static std::wstring ReadShellWallpaperPath() {
         CoTaskMemFree(path);
     }
     return out;
+}
+
+// ---- Wallpaper Engine (live wallpaper) support ----
+// Folder of the running Wallpaper Engine (empty = not running). Checked at most every 5 seconds.
+static std::wstring WeDir() {
+    static ULONGLONG next = 0;
+    static std::wstring dir;
+    ULONGLONG now = GetTickCount64();
+    if (now < next) return dir;
+    next = now + 5000;
+    dir.clear();
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe = {sizeof(pe)};
+        for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+            if (lstrcmpiW(pe.szExeFile, L"wallpaper64.exe") && lstrcmpiW(pe.szExeFile, L"wallpaper32.exe")) continue;
+            HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+            if (hp) {
+                wchar_t p[MAX_PATH];
+                DWORD n = MAX_PATH;
+                if (QueryFullProcessImageNameW(hp, 0, p, &n)) {
+                    dir = p;
+                    size_t k = dir.find_last_of(L'\\');
+                    dir = (k == std::wstring::npos) ? std::wstring() : dir.substr(0, k);
+                }
+                CloseHandle(hp);
+            }
+            if (!dir.empty()) break;
+        }
+        CloseHandle(snap);
+    }
+    return dir;
+}
+
+// Project file of the wallpaper Wallpaper Engine is showing (from its config.json). Empty if none / not running.
+static std::wstring ReadLiveWallpaperPath() {
+    static FILETIME lastFt = {};
+    static ULONGLONG lastSize = 0;
+    static std::wstring lastCfg, lastPath;
+
+    std::wstring dir = WeDir();
+    if (dir.empty()) return L"";
+
+    std::wstring cfg = dir + L"\\config.json";
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    if (!GetFileAttributesExW(cfg.c_str(), GetFileExInfoStandard, &fa)) {
+        size_t k = dir.find_last_of(L'\\');
+        if (k == std::wstring::npos) return L"";
+        cfg = dir.substr(0, k) + L"\\config.json";
+        if (!GetFileAttributesExW(cfg.c_str(), GetFileExInfoStandard, &fa)) return L"";
+    }
+    ULONGLONG size = ((ULONGLONG)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+    if (cfg == lastCfg && size == lastSize && CompareFileTime(&fa.ftLastWriteTime, &lastFt) == 0) return lastPath;
+    if (size == 0 || size > 4 * 1024 * 1024) return lastPath;
+
+    HANDLE h = CreateFileW(cfg.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return lastPath;  // being written right now: keep the previous value
+    std::string data((size_t)size, '\0');
+    DWORD got = 0;
+    BOOL ok = ReadFile(h, &data[0], (DWORD)size, &got, nullptr);
+    CloseHandle(h);
+    if (!ok) return lastPath;
+    data.resize(got);
+
+    std::wstring result;
+    size_t a = data.find("\"selectedwallpapers\"");
+    if (a != std::string::npos) {
+        size_t f = data.find("\"file\"", a);
+        if (f != std::string::npos) {
+            size_t c = data.find(':', f + 6);
+            size_t q = (c == std::string::npos) ? c : data.find('"', c);
+            if (q != std::string::npos) {
+                std::string v;
+                for (size_t i = q + 1; i < data.size() && data[i] != '"'; i++) {
+                    if (data[i] == '\\' && i + 1 < data.size()) i++;
+                    v += data[i];
+                }
+                int wl = MultiByteToWideChar(CP_UTF8, 0, v.c_str(), (int)v.size(), nullptr, 0);
+                if (wl > 0) {
+                    result.assign(wl, L'\0');
+                    MultiByteToWideChar(CP_UTF8, 0, v.c_str(), (int)v.size(), &result[0], wl);
+                }
+            }
+        }
+    }
+    lastCfg = cfg;
+    lastSize = size;
+    lastFt = fa.ftLastWriteTime;
+    lastPath = result;
+    return lastPath;
 }
 
 // Identity of the current wallpaper: ONE canonical id, whatever program set it.
@@ -2354,10 +2450,38 @@ static void PlaceClockZ() {
     SetWindowPos(g_clock, prev ? prev : HWND_TOP, 0, 0, 0, 0, f);
 }
 
+static BOOL CALLBACK EnumLiveChild(HWND w, LPARAM lp) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid && pid != GetCurrentProcessId() && IsWindowVisible(w)) {
+        *reinterpret_cast<bool*>(lp) = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static BOOL CALLBACK EnumLiveTop(HWND top, LPARAM lp) {
+    wchar_t cls[32];
+    if (GetClassNameW(top, cls, 32) && !lstrcmpW(cls, L"WorkerW")) {
+        EnumChildWindows(top, EnumLiveChild, lp);
+        if (*reinterpret_cast<bool*>(lp)) return FALSE;
+    }
+    return TRUE;
+}
+
+// True when another program (Wallpaper Engine) has put its own window inside the desktop.
+static bool LiveWallpaperActive() {
+    bool found = false;
+    HWND prog = FindWindowW(L"Progman", nullptr);
+    if (prog) EnumChildWindows(prog, EnumLiveChild, reinterpret_cast<LPARAM>(&found));
+    if (!found) EnumWindows(EnumLiveTop, reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
 static void ApplyClockLayout() {
     if (!g_clock || !IsWindow(g_clock)) return;
     UINT flags = SWP_NOACTIVATE | SWP_NOZORDER;
-    if (g_clockNeedsShow) {  // only force it visible when we hid it ourselves or just created it
+    if (g_clockNeedsShow && !g_liveHidden) {  // only force it visible when we hid it ourselves or just created it
         flags |= SWP_SHOWWINDOW;
         g_clockNeedsShow = false;
     }
@@ -3050,6 +3174,25 @@ static void Tick() {
     }
 
     if (!EnsureAttached()) return;
+    if (++g_liveTick >= 2) {  // about once a second
+        g_liveTick = 0;
+        bool live = LiveWallpaperActive();
+        if (live) {
+            g_liveForceUntil = 0;  // really detected: no need to force any more
+        } else if (GetTickCount64() < g_liveForceUntil) {
+            live = true;  // a live wallpaper is still loading: keep the clock hidden
+        }
+        if (live != g_liveHidden) {
+            g_liveHidden = live;
+            Wh_Log(L"Live wallpaper %s -> clock %s", live ? L"on" : L"off", live ? L"hidden" : L"shown");
+            if (live) {
+                ShowWindow(g_clock, SW_HIDE);
+            } else {
+                g_clockNeedsShow = true;
+                ApplyClockLayout();
+            }
+        }
+    }
     PlaceClockZ();
     // keep a recent picture of the settled wallpaper (one tiny capture every ~3 s)
     if (!g_wallPending && g_wpollLeft <= 0 && GetTickCount64() >= g_snapDue) {
@@ -3061,7 +3204,7 @@ static void Tick() {
         g_wallTick = 0;
         CheckWallpaper(false);
     }
-    RefreshVisual(false);
+    if (!g_liveHidden) RefreshVisual(false);
 }
 
 static LRESULT CALLBACK CtrlProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -3113,6 +3256,18 @@ static LRESULT CALLBACK CtrlProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     g_wallPending = false;
                 }
                 ApplyWallpaper(false);  // does nothing if the wallpaper is still the same one
+            }
+            return 0;
+        case WM_APP_LIVE_NOW:
+            if (wp == 1) {  // Wallpaper Engine is about to show a wallpaper: hide the clock right now
+                g_liveForceUntil = GetTickCount64() + 8000;  // longest wait for WE's window
+                if (!g_liveHidden) {
+                    g_liveHidden = true;
+                    if (g_clock && IsWindow(g_clock)) ShowWindow(g_clock, SW_HIDE);
+                }
+            } else {  // 2: re-check at the next tick (a normal image is coming back)
+                g_liveForceUntil = 0;
+                g_liveTick = 1;
             }
             return 0;
         case WM_APP_RELOAD:
