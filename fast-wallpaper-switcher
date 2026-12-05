@@ -25,8 +25,24 @@ Freeze, Dust, Glitch, Hyperspace and more.
 > (Audio Visualizer + Lyrics, Desktop Clock) are all there. Found a bug or have
 > an idea? Open an issue or a pull request, and share your setups!
 
-![Fast Wallpaper Switcher](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/Picker1.png)
-![Picker styles](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/picker2.png)
+### Picker styles
+
+| | | |
+|---|---|---|
+| **Strip** ![Strip](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/01_strip.jpg) | **Fan** ![Fan](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/02_fan.jpg) | **Slant** ![Slant](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/03_slant.png) |
+| **Cards** ![Cards](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/04_cards.jpg) | **Coverflow** ![Coverflow](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/05_coverflow.jpg) | **Deck** ![Deck](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/06_deck.jpg) |
+| **Flow** ![Flow](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/07_flow.jpg) | **Liquid** ![Liquid](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/08_liquid.jpg) | **Hexagons** ![Hexagons](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/09_hexagons.jpg) |
+| **Spiral** ![Spiral](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/10_spiral.jpg) | **Fisheye grid** ![Fisheye](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/11_fisheye.jpg) | **Tunnel** ![Tunnel](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/styles/12_tunnel.jpg) |
+
+### Transitions
+
+| | | |
+|---|---|---|
+| **Fade** ![Fade](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/01_fade.webp) | **Circle** ![Circle](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/02_circle.webp) | **Slide** ![Slide](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/03_slide.webp) |
+| **Zoom** ![Zoom](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/04_zoom.webp) | **Ink** ![Ink](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/05_ink.webp) | **Slash** ![Slash](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/06_slash.webp) |
+| **Whip** ![Whip](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/07_whip.webp) | **Glitch** ![Glitch](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/08_glitch.webp) | **Hyperspace** ![Hyperspace](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/09_hyperspace.webp) |
+| **Burn** ![Burn](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/10_burn.webp) | **Freeze** ![Freeze](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/11_freeze.webp) | **Dust** ![Dust](https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/previews/transitions/12_dust.webp) |
+
 
 ## ✨ Features
 
